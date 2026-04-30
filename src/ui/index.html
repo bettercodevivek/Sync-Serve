@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sync-Serve</title>
+    <style>
+      :root {
+        font-family: system-ui, Segoe UI, sans-serif;
+        background: #0f1419;
+        color: #e6edf3;
+      }
+      body {
+        max-width: 960px;
+        margin: 0 auto;
+        padding: 1.5rem;
+      }
+      h1 {
+        font-weight: 600;
+        font-size: 1.25rem;
+        margin-bottom: 1rem;
+      }
+      .panel {
+        background: #161b22;
+        border: 1px solid #30363d;
+        border-radius: 8px;
+        padding: 1rem;
+        margin-bottom: 1rem;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 0.65rem 0;
+        border-bottom: 1px solid #21262d;
+        cursor: pointer;
+      }
+      .row:last-child {
+        border-bottom: none;
+      }
+      .row.selected {
+        background: #1c2128;
+      }
+      .meta {
+        font-size: 0.85rem;
+        color: #8b949e;
+      }
+      .ok {
+        color: #3fb950;
+      }
+      .bad {
+        color: #f85149;
+      }
+      button {
+        background: #238636;
+        color: #fff;
+        border: none;
+        padding: 0.4rem 0.75rem;
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 0.85rem;
+      }
+      button.secondary {
+        background: #21262d;
+        border: 1px solid #30363d;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      button.danger {
+        background: #da3633;
+      }
+      label {
+        display: block;
+        font-size: 0.8rem;
+        color: #8b949e;
+        margin-bottom: 0.25rem;
+      }
+      input {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 0.5rem;
+        border-radius: 6px;
+        border: 1px solid #30363d;
+        background: #0d1117;
+        color: #e6edf3;
+        margin-bottom: 0.75rem;
+      }
+      pre {
+        white-space: pre-wrap;
+        word-break: break-word;
+        font-size: 0.8rem;
+        background: #0d1117;
+        padding: 0.75rem;
+        border-radius: 6px;
+        border: 1px solid #30363d;
+        max-height: 320px;
+        overflow: auto;
+      }
+      .flex-btns {
+        display: flex;
+        gap: 0.5rem;
+        flex-shrink: 0;
+      }
+      .flash {
+        padding: 0.5rem;
+        border-radius: 6px;
+        margin-bottom: 0.75rem;
+        font-size: 0.9rem;
+      }
+      .flash.err {
+        background: #3d1114;
+        border: 1px solid #f85149;
+      }
+      .flash.ok {
+        background: #103d23;
+        border: 1px solid #3fb950;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Git mirror sync</h1>
+    <p class="meta">On-demand sync from source (read-only) to destination (write). URLs with tokens are stored server-side and redacted in this UI.</p>
+
+    <div id="flash"></div>
+
+    <div class="panel">
+      <h2 style="font-size: 1rem; margin: 0 0 0.75rem">Add repository</h2>
+      <form id="add-form">
+        <label for="name">Name</label>
+        <input id="name" name="name" required placeholder="my-repo" />
+
+        <label for="localPath">Local bare path (mirror)</label>
+        <input id="localPath" name="localPath" required placeholder="C:/repos/my-repo.git" />
+
+        <label for="sourceUrl">Source URL (read)</label>
+        <input id="sourceUrl" name="sourceUrl" required placeholder="https://token@host/org/repo.git" />
+
+        <label for="targetUrl">Target URL (write)</label>
+        <input id="targetUrl" name="targetUrl" required placeholder="https://token@host/org/repo.git" />
+
+        <button type="submit">Add repo</button>
+      </form>
+    </div>
+
+    <div class="panel">
+      <h2 style="font-size: 1rem; margin: 0 0 0.75rem">Repositories</h2>
+      <div id="list">Loading…</div>
+    </div>
+
+    <div class="panel" id="log-panel" style="display: none">
+      <h2 style="font-size: 1rem; margin: 0 0 0.75rem">Sync logs</h2>
+      <p class="meta" id="log-for"></p>
+      <div id="logs"></div>
+    </div>
+
+    <script>
+      const listEl = document.getElementById("list");
+      const flashEl = document.getElementById("flash");
+      const logPanel = document.getElementById("log-panel");
+      const logsEl = document.getElementById("logs");
+      const logFor = document.getElementById("log-for");
+
+      let selectedId = null;
+
+      function flash(msg, ok) {
+        flashEl.innerHTML = msg
+          ? `<div class="flash ${ok ? "ok" : "err"}">${escapeHtml(msg)}</div>`
+          : "";
+      }
+
+      function escapeHtml(s) {
+        return String(s)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;");
+      }
+
+      function fmtTime(iso) {
+        if (!iso) return "—";
+        try {
+          return new Date(iso).toLocaleString();
+        } catch {
+          return iso;
+        }
+      }
+
+      async function loadRepos() {
+        const r = await fetch("/repos");
+        if (!r.ok) throw new Error("Failed to load repos");
+        return r.json();
+      }
+
+      function renderList(repos) {
+        if (!repos.length) {
+          listEl.innerHTML = '<p class="meta">No repositories yet.</p>';
+          return;
+        }
+        listEl.innerHTML = repos
+          .map(
+            (p) => `
+          <div class="row${selectedId === p.id ? " selected" : ""}" data-id="${p.id}">
+            <div>
+              <strong>${escapeHtml(p.name)}</strong>
+              <div class="meta">
+                Last: ${fmtTime(p.lastRunAt)} ·
+                <span class="${p.lastStatus === "success" ? "ok" : p.lastStatus === "failed" ? "bad" : ""}">${p.lastStatus || "—"}</span>
+              </div>
+            </div>
+            <div class="flex-btns" onclick="event.stopPropagation()">
+              <button type="button" class="sync-btn" data-id="${p.id}">Sync now</button>
+              <button type="button" class="secondary danger del-btn" data-id="${p.id}">Delete</button>
+            </div>
+          </div>`
+          )
+          .join("");
+
+        listEl.querySelectorAll(".row").forEach((row) => {
+          row.addEventListener("click", () => selectRepo(row.dataset.id));
+        });
+        listEl.querySelectorAll(".sync-btn").forEach((btn) => {
+          btn.addEventListener("click", () => syncRepo(btn.dataset.id));
+        });
+        listEl.querySelectorAll(".del-btn").forEach((btn) => {
+          btn.addEventListener("click", () => deleteRepo(btn.dataset.id));
+        });
+      }
+
+      async function refresh() {
+        try {
+          const repos = await loadRepos();
+          renderList(repos);
+          if (selectedId) await loadLogs(selectedId);
+        } catch (e) {
+          flash(e.message, false);
+        }
+      }
+
+      async function selectRepo(id) {
+        selectedId = id;
+        logPanel.style.display = "block";
+        await refresh();
+        const rows = listEl.querySelectorAll(".row");
+        rows.forEach((r) => r.classList.toggle("selected", r.dataset.id === id));
+      }
+
+      async function loadLogs(id) {
+        const r = await fetch(`/repos/${id}/logs?limit=30`);
+        if (!r.ok) {
+          logsEl.innerHTML = '<p class="meta">Could not load logs.</p>';
+          return;
+        }
+        const logs = await r.json();
+        const repo = (await loadRepos()).find((x) => x.id === id);
+        logFor.textContent = repo ? repo.name : id;
+        if (!logs.length) {
+          logsEl.innerHTML = '<p class="meta">No sync runs yet.</p>';
+          return;
+        }
+        logsEl.innerHTML = logs
+          .map(
+            (l) => `
+          <div style="margin-bottom:1rem">
+            <div class="meta">${fmtTime(l.ranAt)} · <span class="${l.status === "success" ? "ok" : "bad"}">${l.status}</span></div>
+            <pre>${escapeHtml(l.stdout || "")}${l.stderr ? "\n--- stderr ---\n" + escapeHtml(l.stderr) : ""}</pre>
+          </div>`
+          )
+          .join("");
+      }
+
+      async function syncRepo(id) {
+        flash("");
+        const btn = listEl.querySelector(`.sync-btn[data-id="${id}"]`);
+        if (btn) btn.disabled = true;
+        try {
+          const r = await fetch(`/repos/${id}/sync`, { method: "POST" });
+          const data = await r.json().catch(() => ({}));
+          if (r.status === 409) {
+            flash(data.error || "Sync already running", false);
+            return;
+          }
+          if (!r.ok) {
+            flash(data.error || "Sync request failed", false);
+            return;
+          }
+          flash(data.message + (data.logPreview ? "\n\n" + data.logPreview : ""), data.status === "success");
+          await refresh();
+        } catch (e) {
+          flash(e.message, false);
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      }
+
+      async function deleteRepo(id) {
+        if (!confirm("Delete this repository entry (local files are not removed)?")) return;
+        flash("");
+        const r = await fetch(`/repos/${id}`, { method: "DELETE" });
+        if (r.status === 204) {
+          if (selectedId === id) {
+            selectedId = null;
+            logPanel.style.display = "none";
+          }
+          flash("Deleted.", true);
+          await refresh();
+        } else {
+          const data = await r.json().catch(() => ({}));
+          flash(data.error || "Delete failed", false);
+        }
+      }
+
+      document.getElementById("add-form").addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        flash("");
+        const fd = new FormData(ev.target);
+        const body = {
+          name: fd.get("name"),
+          localPath: fd.get("localPath"),
+          sourceUrl: fd.get("sourceUrl"),
+          targetUrl: fd.get("targetUrl"),
+        };
+        const r = await fetch("/repos", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) {
+          flash(data.error || "Could not add repo", false);
+          return;
+        }
+        flash("Repository added.", true);
+        ev.target.reset();
+        await refresh();
+      });
+
+      refresh();
+    </script>
+  </body>
+</html>
