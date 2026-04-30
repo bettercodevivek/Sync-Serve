@@ -3,157 +3,523 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Sync-Serve</title>
+    <title>SYNC-SERVE v1.0</title>
     <style>
+      /* --- 90s shareware / Win16-ish chrome --- */
       :root {
-        font-family: system-ui, Segoe UI, sans-serif;
-        background: #0f1419;
-        color: #e6edf3;
+        --face: #c0c0c0;
+        --dark: #404040;
+        --light: #ffffff;
+        --shadow: #808080;
+        --title: #000080;
+        --title-bright: #1084d0;
+        --desk: #008080;
+        --sel: #000080;
+        --text: #000000;
+        --link: #0000ff;
+        --bad: #800000;
+        --ok: #008000;
       }
+
+      * {
+        box-sizing: border-box;
+      }
+
       body {
-        max-width: 960px;
+        margin: 0;
+        min-height: 100vh;
+        font-family: Tahoma, "MS Sans Serif", Geneva, sans-serif;
+        font-size: 13px;
+        color: var(--text);
+        background: var(--desk);
+        background-image: radial-gradient(
+            ellipse 120% 80% at 50% 0%,
+            rgba(255, 255, 255, 0.12),
+            transparent 55%
+          ),
+          repeating-linear-gradient(
+            0deg,
+            transparent,
+            transparent 2px,
+            rgba(0, 0, 0, 0.03) 2px,
+            rgba(0, 0, 0, 0.03) 4px
+          );
+      }
+
+      .desktop {
+        max-width: 880px;
         margin: 0 auto;
-        padding: 1.5rem;
+        padding: 28px 16px 48px;
       }
-      h1 {
-        font-weight: 600;
-        font-size: 1.25rem;
-        margin-bottom: 1rem;
+
+      /* Raised outer frame */
+      .window {
+        background: var(--face);
+        border-top: 2px solid var(--light);
+        border-left: 2px solid var(--light);
+        border-right: 2px solid var(--dark);
+        border-bottom: 2px solid var(--dark);
+        box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.35);
       }
-      .panel {
-        background: #161b22;
-        border: 1px solid #30363d;
-        border-radius: 8px;
-        padding: 1rem;
-        margin-bottom: 1rem;
+
+      .title-bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 4px 6px;
+        background: linear-gradient(90deg, var(--title) 0%, var(--title-bright) 100%);
+        color: #fff;
+        font-weight: bold;
+        letter-spacing: 0.5px;
+        font-size: 12px;
+        user-select: none;
       }
+
+      .title-bar .icon {
+        font-size: 14px;
+        line-height: 1;
+      }
+
+      .title-bar .title-grow {
+        flex: 1;
+      }
+
+      .title-btn {
+        width: 16px;
+        height: 14px;
+        background: var(--face);
+        border-top: 1px solid var(--light);
+        border-left: 1px solid var(--light);
+        border-right: 1px solid var(--dark);
+        border-bottom: 1px solid var(--dark);
+        font-size: 9px;
+        line-height: 12px;
+        text-align: center;
+        color: #000;
+      }
+
+      .menu-bar {
+        display: flex;
+        gap: 16px;
+        padding: 4px 8px;
+        background: var(--face);
+        border-bottom: 1px solid var(--shadow);
+        font-size: 12px;
+      }
+
+      .menu-bar button {
+        background: none;
+        border: none;
+        padding: 0;
+        font: inherit;
+        cursor: pointer;
+        text-decoration: underline;
+        color: var(--text);
+      }
+
+      .menu-bar button:hover {
+        color: var(--link);
+      }
+
+      .window-body {
+        padding: 12px;
+        background: var(--face);
+      }
+
+      .banner {
+        overflow: hidden;
+        background: #000080;
+        color: #ffff00;
+        font-weight: bold;
+        font-size: 11px;
+        padding: 4px 0;
+        margin: 0 0 12px;
+        border: 2px solid;
+        border-color: var(--dark) var(--light) var(--light) var(--dark);
+      }
+
+      .banner-track {
+        display: inline-block;
+        white-space: nowrap;
+        animation: marquee 22s linear infinite;
+      }
+
+      .banner-track span {
+        padding-right: 48px;
+      }
+
+      @keyframes marquee {
+        0% {
+          transform: translateX(0);
+        }
+        100% {
+          transform: translateX(-50%);
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .banner-track {
+          animation: none;
+          transform: none;
+          text-align: center;
+          display: block;
+        }
+        .banner-track span + span {
+          display: none;
+        }
+      }
+
+      .tagline {
+        margin: 0 0 12px;
+        font-size: 12px;
+        line-height: 1.45;
+      }
+
+      .tagline small {
+        display: block;
+        margin-top: 4px;
+        color: var(--shadow);
+        font-size: 11px;
+      }
+
+      /* Inset / outset */
+      .outset {
+        border: 2px solid;
+        border-color: var(--light) var(--dark) var(--dark) var(--light);
+        background: var(--face);
+      }
+
+      .inset {
+        border: 2px solid;
+        border-color: var(--dark) var(--light) var(--light) var(--dark);
+        background: #fff;
+      }
+
+      fieldset.fieldset {
+        margin: 0 0 14px;
+        padding: 10px 12px 12px;
+        border: none;
+        position: relative;
+      }
+
+      fieldset.fieldset::before {
+        content: "";
+        position: absolute;
+        inset: 6px 0 0;
+        border: 2px solid;
+        border-color: var(--dark) var(--light) var(--light) var(--dark);
+        pointer-events: none;
+      }
+
+      legend {
+        padding: 0 6px;
+        margin-left: 8px;
+        font-weight: bold;
+        font-size: 12px;
+        background: var(--face);
+        position: relative;
+        z-index: 1;
+      }
+
+      label {
+        display: block;
+        font-size: 11px;
+        margin-bottom: 2px;
+        margin-top: 8px;
+      }
+
+      label:first-of-type {
+        margin-top: 4px;
+      }
+
+      input[type="text"] {
+        width: 100%;
+        font: 12px/1.3 Tahoma, "MS Sans Serif", sans-serif;
+        padding: 4px 6px;
+        border: 2px solid;
+        border-color: var(--dark) var(--light) var(--light) var(--dark);
+        background: #fff;
+        color: #000;
+      }
+
+      input:focus {
+        outline: 1px dotted #000;
+        outline-offset: 0;
+      }
+
+      /* Classic gray buttons */
+      button {
+        font: 12px Tahoma, "MS Sans Serif", sans-serif;
+        padding: 4px 14px;
+        min-height: 23px;
+        background: var(--face);
+        border: 2px solid;
+        border-color: var(--light) var(--dark) var(--dark) var(--light);
+        color: #000;
+        cursor: pointer;
+      }
+
+      button:active:not(:disabled) {
+        border-color: var(--dark) var(--light) var(--light) var(--dark);
+        padding: 5px 13px 3px 15px;
+      }
+
+      button:focus-visible {
+        outline: 1px dotted #000;
+        outline-offset: 2px;
+      }
+
+      button:disabled {
+        color: var(--shadow);
+        text-shadow: 1px 1px 0 #fff;
+        cursor: not-allowed;
+      }
+
+      button.sync-btn {
+        font-weight: bold;
+      }
+
+      button.del-btn {
+        color: var(--bad);
+        font-weight: bold;
+      }
+
+      .form-actions {
+        margin-top: 12px;
+      }
+
       .row {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 0.75rem;
-        padding: 0.65rem 0;
-        border-bottom: 1px solid #21262d;
+        gap: 10px;
+        padding: 8px 10px;
+        margin: 0 -2px;
+        border-bottom: 1px solid var(--shadow);
         cursor: pointer;
       }
+
       .row:last-child {
         border-bottom: none;
       }
+
+      .row:nth-child(even) {
+        background: rgba(255, 255, 255, 0.35);
+      }
+
       .row.selected {
-        background: #1c2128;
-      }
-      .meta {
-        font-size: 0.85rem;
-        color: #8b949e;
-      }
-      .ok {
-        color: #3fb950;
-      }
-      .bad {
-        color: #f85149;
-      }
-      button {
-        background: #238636;
+        background: var(--sel);
         color: #fff;
-        border: none;
-        padding: 0.4rem 0.75rem;
-        border-radius: 6px;
-        cursor: pointer;
-        font-size: 0.85rem;
       }
-      button.secondary {
-        background: #21262d;
-        border: 1px solid #30363d;
+
+      .row.selected .meta,
+      .row.selected strong {
+        color: #fff;
       }
-      button:disabled {
-        opacity: 0.5;
-        cursor: not-allowed;
+
+      .row.selected .ok {
+        color: #90ee90;
       }
-      button.danger {
-        background: #da3633;
+
+      .row.selected .bad {
+        color: #ffabab;
       }
-      label {
-        display: block;
-        font-size: 0.8rem;
-        color: #8b949e;
-        margin-bottom: 0.25rem;
+
+      .meta {
+        font-size: 11px;
+        color: var(--shadow);
       }
-      input {
-        width: 100%;
-        box-sizing: border-box;
-        padding: 0.5rem;
-        border-radius: 6px;
-        border: 1px solid #30363d;
-        background: #0d1117;
-        color: #e6edf3;
-        margin-bottom: 0.75rem;
+
+      .row.selected .meta {
+        color: #c0c0ff;
       }
+
+      .ok {
+        color: var(--ok);
+        font-weight: bold;
+      }
+
+      .bad {
+        color: var(--bad);
+        font-weight: bold;
+      }
+
+      .list-box {
+        padding: 4px;
+        min-height: 72px;
+      }
+
       pre {
         white-space: pre-wrap;
         word-break: break-word;
-        font-size: 0.8rem;
-        background: #0d1117;
-        padding: 0.75rem;
-        border-radius: 6px;
-        border: 1px solid #30363d;
-        max-height: 320px;
+        font: 11px/1.35 "Courier New", Courier, monospace;
+        margin: 6px 0 0;
+        padding: 8px;
+        max-height: 280px;
         overflow: auto;
+        background: #fff;
+        color: #000;
+        border: 2px solid;
+        border-color: var(--dark) var(--light) var(--light) var(--dark);
       }
+
       .flex-btns {
         display: flex;
-        gap: 0.5rem;
+        gap: 6px;
         flex-shrink: 0;
       }
+
       .flash {
-        padding: 0.5rem;
-        border-radius: 6px;
-        margin-bottom: 0.75rem;
-        font-size: 0.9rem;
+        padding: 8px 10px;
+        margin-bottom: 12px;
+        font-size: 12px;
+        border: 2px solid;
+        background: #fff;
       }
+
       .flash.err {
-        background: #3d1114;
-        border: 1px solid #f85149;
+        border-color: var(--bad);
+        color: var(--bad);
       }
+
       .flash.ok {
-        background: #103d23;
-        border: 1px solid #3fb950;
+        border-color: var(--ok);
+        color: var(--ok);
+      }
+
+      .status-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 4px 6px;
+        margin-top: 2px;
+        background: var(--face);
+        border-top: 2px solid var(--light);
+        font-size: 11px;
+        border-left: 2px solid var(--light);
+        border-right: 2px solid var(--dark);
+        border-bottom: 2px solid var(--dark);
+      }
+
+      .status-bar .panel-in {
+        flex: 1;
+        padding: 2px 6px;
+        border: 2px solid;
+        border-color: var(--dark) var(--light) var(--light) var(--dark);
+        background: var(--face);
+        min-height: 18px;
+        display: flex;
+        align-items: center;
+      }
+
+      .desktop-footer {
+        text-align: center;
+        font-size: 11px;
+        color: rgba(255, 255, 255, 0.85);
+        text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.4);
+        margin-top: 16px;
+      }
+
+      .log-block {
+        margin-bottom: 12px;
+      }
+
+      .log-block .meta {
+        margin-bottom: 4px;
+      }
+
+      @media (max-width: 600px) {
+        .row {
+          flex-direction: column;
+          align-items: flex-start;
+        }
+        .flex-btns {
+          align-self: stretch;
+          justify-content: flex-end;
+        }
       }
     </style>
   </head>
   <body>
-    <h1>Git mirror sync</h1>
-    <p class="meta">On-demand sync from source (read-only) to destination (write). URLs with tokens are stored server-side and redacted in this UI.</p>
+    <div class="desktop">
+      <div class="window">
+        <div class="title-bar">
+          <span class="icon" aria-hidden="true">💾</span>
+          <span class="title-grow">SYNC-SERVE v1.0 — SHAREWARE</span>
+          <span class="title-btn" title="Minimize">_</span>
+          <span class="title-btn" title="Maximize">□</span>
+          <span class="title-btn" title="Close">×</span>
+        </div>
+        <div class="menu-bar">
+          <button type="button" id="m-file">File</button>
+          <button type="button" id="m-mirror">Mirror</button>
+          <button type="button" id="m-help">Help</button>
+        </div>
 
-    <div id="flash"></div>
+        <div class="window-body">
+          <div class="banner" aria-hidden="true">
+            <div class="banner-track">
+              <span
+                >★ NOW WITH REAL GIT COMMANDS! ★ NOT Y2K TESTED ★ FREE FOR HOME USE ★ SERVER NOT INCLUDED ★</span
+              ><span
+                >★ NOW WITH REAL GIT COMMANDS! ★ NOT Y2K TESTED ★ FREE FOR HOME USE ★ SERVER NOT INCLUDED ★</span
+              >
+            </div>
+          </div>
 
-    <div class="panel">
-      <h2 style="font-size: 1rem; margin: 0 0 0.75rem">Add repository</h2>
-      <form id="add-form">
-        <label for="name">Name</label>
-        <input id="name" name="name" required placeholder="my-repo" />
+          <p class="tagline">
+            <strong>Mirror your repos the shareware way.</strong> One-click sync from read-only source to
+            write destination — <em>on demand</em>, no cron, no nag screens (we ran out of pixels).
+            <small>*Compatible with Windows and whatever this is. Tokens stay on the server &amp; never show up here.</small>
+          </p>
 
-        <label for="localPath">Local bare path (mirror)</label>
-        <input id="localPath" name="localPath" required placeholder="C:/repos/my-repo.git" />
+          <div id="flash"></div>
 
-        <label for="sourceUrl">Source URL (read)</label>
-        <input id="sourceUrl" name="sourceUrl" required placeholder="https://token@host/org/repo.git" />
+          <fieldset class="fieldset">
+            <legend>Register new mirror</legend>
+            <form id="add-form">
+              <label for="name">Friendly name</label>
+              <input id="name" name="name" type="text" required placeholder="MY-BIG-REPO" autocomplete="off" />
 
-        <label for="targetUrl">Target URL (write)</label>
-        <input id="targetUrl" name="targetUrl" required placeholder="https://token@host/org/repo.git" />
+              <label for="localPath">Local bare path (mirror folder)</label>
+              <input id="localPath" name="localPath" type="text" required placeholder="C:\REPOS\MY-BIG-REPO.GIT" autocomplete="off" />
 
-        <button type="submit">Add repo</button>
-      </form>
-    </div>
+              <label for="sourceUrl">Source URL (read-only)</label>
+              <input id="sourceUrl" name="sourceUrl" type="text" required placeholder="https://you-know-the-drill@host/..." autocomplete="off" />
 
-    <div class="panel">
-      <h2 style="font-size: 1rem; margin: 0 0 0.75rem">Repositories</h2>
-      <div id="list">Loading…</div>
-    </div>
+              <label for="targetUrl">Target URL (write)</label>
+              <input id="targetUrl" name="targetUrl" type="text" required placeholder="https://push-power@host/..." autocomplete="off" />
 
-    <div class="panel" id="log-panel" style="display: none">
-      <h2 style="font-size: 1rem; margin: 0 0 0.75rem">Sync logs</h2>
-      <p class="meta" id="log-for"></p>
-      <div id="logs"></div>
+              <div class="form-actions">
+                <button type="submit">Add to registry</button>
+              </div>
+            </form>
+          </fieldset>
+
+          <fieldset class="fieldset">
+            <legend>Registered repositories</legend>
+            <div class="outset list-box" id="list-wrap">
+              <div id="list">Loading… please wait.</div>
+            </div>
+          </fieldset>
+
+          <fieldset class="fieldset" id="log-panel" style="display: none">
+            <legend>Black box recorder</legend>
+            <p class="meta" id="log-for" style="margin: 4px 0 8px"></p>
+            <div id="logs"></div>
+          </fieldset>
+        </div>
+
+        <div class="status-bar">
+          <div class="panel-in"><span id="status-text">Ready.</span></div>
+          <div class="panel-in" style="flex: 0 0 auto; min-width: 120px">Caps Lock</div>
+        </div>
+      </div>
+
+      <p class="desktop-footer">
+        Thank you for evaluating Sync-Serve. If you enjoy it, tell a friend. If you don’t, tell Usenet.
+      </p>
     </div>
 
     <script>
@@ -162,8 +528,13 @@
       const logPanel = document.getElementById("log-panel");
       const logsEl = document.getElementById("logs");
       const logFor = document.getElementById("log-for");
+      const statusEl = document.getElementById("status-text");
 
       let selectedId = null;
+
+      function setStatus(t) {
+        statusEl.textContent = t;
+      }
 
       function flash(msg, ok) {
         flashEl.innerHTML = msg
@@ -187,15 +558,22 @@
         }
       }
 
-      async function loadRepos() {
+      async function fetchReposJson() {
         const r = await fetch("/repos");
         if (!r.ok) throw new Error("Failed to load repos");
         return r.json();
       }
 
+      async function loadRepos() {
+        setStatus("Loading repository registry…");
+        return fetchReposJson();
+      }
+
       function renderList(repos) {
+        setStatus("Ready.");
         if (!repos.length) {
-          listEl.innerHTML = '<p class="meta">No repositories yet.</p>';
+          listEl.innerHTML =
+            '<p class="meta" style="padding:8px">No mirrors registered yet. Fill out the form above — operators are standing by.</p>';
           return;
         }
         listEl.innerHTML = repos
@@ -205,13 +583,13 @@
             <div>
               <strong>${escapeHtml(p.name)}</strong>
               <div class="meta">
-                Last: ${fmtTime(p.lastRunAt)} ·
-                <span class="${p.lastStatus === "success" ? "ok" : p.lastStatus === "failed" ? "bad" : ""}">${p.lastStatus || "—"}</span>
+                Last run: ${fmtTime(p.lastRunAt)} · Status:
+                <span class="${p.lastStatus === "success" ? "ok" : p.lastStatus === "failed" ? "bad" : ""}">${p.lastStatus || "never"}</span>
               </div>
             </div>
             <div class="flex-btns" onclick="event.stopPropagation()">
-              <button type="button" class="sync-btn" data-id="${p.id}">Sync now</button>
-              <button type="button" class="secondary danger del-btn" data-id="${p.id}">Delete</button>
+              <button type="button" class="sync-btn" data-id="${p.id}">SYNC NOW!</button>
+              <button type="button" class="del-btn" data-id="${p.id}">Remove</button>
             </div>
           </div>`
           )
@@ -234,6 +612,7 @@
           renderList(repos);
           if (selectedId) await loadLogs(selectedId);
         } catch (e) {
+          setStatus("Error.");
           flash(e.message, false);
         }
       }
@@ -241,28 +620,32 @@
       async function selectRepo(id) {
         selectedId = id;
         logPanel.style.display = "block";
+        setStatus("Viewing logs…");
         await refresh();
         const rows = listEl.querySelectorAll(".row");
         rows.forEach((r) => r.classList.toggle("selected", r.dataset.id === id));
+        setStatus("Ready.");
       }
 
       async function loadLogs(id) {
         const r = await fetch(`/repos/${id}/logs?limit=30`);
         if (!r.ok) {
-          logsEl.innerHTML = '<p class="meta">Could not load logs.</p>';
+          logsEl.innerHTML = '<p class="meta">Could not load logs. The black box is shy.</p>';
           return;
         }
         const logs = await r.json();
-        const repo = (await loadRepos()).find((x) => x.id === id);
-        logFor.textContent = repo ? repo.name : id;
+        const repo = (await fetchReposJson()).find((x) => x.id === id);
+        logFor.innerHTML = repo
+          ? `<strong>${escapeHtml(repo.name)}</strong> — recorded transmissions`
+          : escapeHtml(id);
         if (!logs.length) {
-          logsEl.innerHTML = '<p class="meta">No sync runs yet.</p>';
+          logsEl.innerHTML = '<p class="meta">No sync runs yet. Hit SYNC NOW! and make history.</p>';
           return;
         }
         logsEl.innerHTML = logs
           .map(
             (l) => `
-          <div style="margin-bottom:1rem">
+          <div class="log-block">
             <div class="meta">${fmtTime(l.ranAt)} · <span class="${l.status === "success" ? "ok" : "bad"}">${l.status}</span></div>
             <pre>${escapeHtml(l.stdout || "")}${l.stderr ? "\n--- stderr ---\n" + escapeHtml(l.stderr) : ""}</pre>
           </div>`
@@ -272,48 +655,63 @@
 
       async function syncRepo(id) {
         flash("");
+        setStatus("Synchronizing… do not turn off your PC.");
         const btn = listEl.querySelector(`.sync-btn[data-id="${id}"]`);
         if (btn) btn.disabled = true;
         try {
           const r = await fetch(`/repos/${id}/sync`, { method: "POST" });
           const data = await r.json().catch(() => ({}));
           if (r.status === 409) {
-            flash(data.error || "Sync already running", false);
+            flash(data.error || "Another sync is already hogging the phone line.", false);
+            setStatus("Busy.");
             return;
           }
           if (!r.ok) {
-            flash(data.error || "Sync request failed", false);
+            flash(data.error || "Sync request failed. Check your wires.", false);
+            setStatus("Failed.");
             return;
           }
-          flash(data.message + (data.logPreview ? "\n\n" + data.logPreview : ""), data.status === "success");
+          const tag = data.status === "success" ? "SWEET SUCCESS!" : "WELL, THAT HAPPENED.";
+          flash(tag + "\n\n" + (data.message || "") + (data.logPreview ? "\n\n" + data.logPreview : ""), data.status === "success");
+          setStatus(data.status === "success" ? "Ready." : "Completed with errors.");
           await refresh();
         } catch (e) {
           flash(e.message, false);
+          setStatus("Error.");
         } finally {
           if (btn) btn.disabled = false;
         }
       }
 
       async function deleteRepo(id) {
-        if (!confirm("Delete this repository entry (local files are not removed)?")) return;
+        if (
+          !confirm(
+            "Remove this entry from the registry?\n\n(Your files on disk stay put — this only forgets the row in the database.)"
+          )
+        )
+          return;
         flash("");
+        setStatus("Deleting…");
         const r = await fetch(`/repos/${id}`, { method: "DELETE" });
         if (r.status === 204) {
           if (selectedId === id) {
             selectedId = null;
             logPanel.style.display = "none";
           }
-          flash("Deleted.", true);
+          flash("Gone. Like a shareware uninstall — quick and sentimental.", true);
+          setStatus("Ready.");
           await refresh();
         } else {
           const data = await r.json().catch(() => ({}));
-          flash(data.error || "Delete failed", false);
+          flash(data.error || "Delete failed. The registry fights back.", false);
+          setStatus("Error.");
         }
       }
 
       document.getElementById("add-form").addEventListener("submit", async (ev) => {
         ev.preventDefault();
         flash("");
+        setStatus("Adding to registry…");
         const fd = new FormData(ev.target);
         const body = {
           name: fd.get("name"),
@@ -328,12 +726,31 @@
         });
         const data = await r.json().catch(() => ({}));
         if (!r.ok) {
-          flash(data.error || "Could not add repo", false);
+          flash(data.error || "Could not add repo. Try turning it off and on again.", false);
+          setStatus("Error.");
           return;
         }
-        flash("Repository added.", true);
+        flash("Registered! You may now brag to nobody in particular.", true);
+        setStatus("Ready.");
         ev.target.reset();
         await refresh();
+      });
+
+      document.getElementById("m-file").addEventListener("click", () => {
+        alert("File menu\n\nNew mirror: use the form.\nExit: close the browser — we're shareware, not debt collectors.");
+      });
+      document.getElementById("m-mirror").addEventListener("click", () => {
+        alert("Mirror\n\nClick SYNC NOW! on a repo.\nThat's the whole feature. We believe in clarity.");
+      });
+      document.getElementById("m-help").addEventListener("click", () => {
+        alert(
+          "Sync-Serve v1.0 Help\n\n" +
+            "• Add repos with the top form.\n" +
+            "• SYNC NOW! fetches and pushes your mirror.\n" +
+            "• Click a row for logs.\n\n" +
+            "Technical support: check the README.\n" +
+            "Emotional support: pet a cat."
+        );
       });
 
       refresh();
